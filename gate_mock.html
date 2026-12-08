@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
     <title>GATE 2028 Calm CBT Mock Examination (CS & GA)</title>
     <!-- Inter Font for calm, crisp legibility -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -320,6 +322,7 @@
                         <input
                             type="text"
                             id="candidate-name-input"
+                            maxlength="60"
                             placeholder="Enter your name"
                             autocomplete="name"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-calm-border bg-calm-bg/70 text-calm-ink text-sm font-medium placeholder:text-calm-slate/50 focus:outline-none focus:ring-2 focus:ring-calm-teal/35 focus:border-calm-teal focus:bg-white transition"
@@ -635,6 +638,9 @@
                                 <input
                                     type="text"
                                     id="nat-answer-input"
+                                    inputmode="decimal"
+                                    maxlength="20"
+                                    autocomplete="off"
                                     placeholder="Type or use keypad below"
                                     class="w-full px-4 py-2.5 rounded-xl border border-calm-border bg-calm-bg font-mono text-base font-semibold text-calm-ink focus:outline-none focus:ring-2 focus:ring-calm-teal/40 focus:border-calm-teal"
                                 >
@@ -1371,7 +1377,8 @@
 
                 function getCycle() {
                     try {
-                        return parseInt(localStorage.getItem(STORAGE_CYCLE_KEY) || '0', 10) || 0;
+                        const v = parseInt(localStorage.getItem(STORAGE_CYCLE_KEY) || '0', 10);
+                        return Number.isFinite(v) && v >= 0 && v < 100000 ? v : 0;
                     } catch (_) {
                         return 0;
                     }
@@ -1384,7 +1391,8 @@
                 function getSeenSet() {
                     try {
                         const raw = localStorage.getItem(STORAGE_SEEN_KEY);
-                        return new Set(raw ? JSON.parse(raw) : []);
+                        const arr = raw ? JSON.parse(raw) : [];
+                        return new Set(Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && x.length < 64).slice(0, 5000) : []);
                     } catch (_) {
                         return new Set();
                     }
@@ -1398,7 +1406,8 @@
 
                 function getAttemptCount() {
                     try {
-                        return parseInt(localStorage.getItem(STORAGE_ATTEMPTS_KEY) || '0', 10) || 0;
+                        const v = parseInt(localStorage.getItem(STORAGE_ATTEMPTS_KEY) || '0', 10);
+                        return Number.isFinite(v) && v >= 0 && v < 1000000 ? v : 0;
                     } catch (_) {
                         return 0;
                     }
@@ -1884,6 +1893,20 @@
                 };
             }
 
+            function escapeHtml(v) {
+                return String(v).replace(/[&<>"']/g, c => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[c]));
+            }
+
+            function sanitizeNat(v) {
+                let t = String(v).replace(/[^0-9.\-]/g, '').slice(0, 20);
+                t = t.replace(/(?!^)-/g, '');
+                const i = t.indexOf('.');
+                if (i !== -1) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+                return t;
+            }
+
             function formatAnswerDisplay(q, val) {
                 if (val === null || val === undefined || val === '' || (Array.isArray(val) && val.length === 0)) {
                     return 'Not Attempted';
@@ -1919,7 +1942,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 text-xs font-semibold">
                                 <span class="text-calm-ink">Q${q.qNo}</span>
-                                <span class="px-2 py-0.5 rounded bg-white border border-calm-border text-calm-slate">${q.section} · ${q.subject}</span>
+                                <span class="px-2 py-0.5 rounded bg-white border border-calm-border text-calm-slate">${escapeHtml(q.section)} · ${escapeHtml(q.subject)}</span>
                                 <span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800">GATE ${q.year}</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs font-semibold">
@@ -1927,19 +1950,19 @@
                                 <span class="font-mono text-calm-ink">${marksAwarded >= 0 ? '+' : ''}${marksAwarded.toFixed(2)}</span>
                             </div>
                         </div>
-                        <p class="text-sm text-calm-ink font-medium">${q.stem}</p>
+                        <p class="text-sm text-calm-ink font-medium whitespace-pre-line">${escapeHtml(q.stem)}</p>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                             <div class="p-2.5 rounded-lg bg-white border border-calm-border">
                                 <span class="text-calm-slate font-semibold">Your Answer: </span>
-                                <span class="text-calm-ink font-medium">${formatAnswerDisplay(q, resp.answer)}</span>
+                                <span class="text-calm-ink font-medium">${escapeHtml(formatAnswerDisplay(q, resp.answer))}</span>
                             </div>
                             <div class="p-2.5 rounded-lg bg-white border border-calm-border">
                                 <span class="text-calm-teal font-semibold">Correct Answer: </span>
-                                <span class="text-calm-ink font-medium">${formatAnswerDisplay(q, q.answer)}</span>
+                                <span class="text-calm-ink font-medium">${escapeHtml(formatAnswerDisplay(q, q.answer))}</span>
                             </div>
                         </div>
                         <p class="text-xs text-calm-slate bg-white/80 p-2.5 rounded-lg border border-calm-border/70">
-                            <span class="font-semibold text-calm-ink">Explanation: </span>${q.solution}
+                            <span class="font-semibold text-calm-ink">Explanation: </span>${escapeHtml(q.solution)}
                         </p>
                     `;
                     frag.appendChild(card);
@@ -2101,6 +2124,7 @@
                 // NAT Direct Input + Virtual Keypad
                 const natInput = document.getElementById('nat-answer-input');
                 natInput.addEventListener('input', () => {
+                    natInput.value = sanitizeNat(natInput.value);
                     state.responses[state.currentIndex].answer = natInput.value;
                     renderPaletteAndCounts();
                 });
@@ -2115,6 +2139,7 @@
                     else if (key === '.' && val.includes('.')) return;
                     else if (key === '-' && val.length > 0) return;
                     else val += key;
+                    val = sanitizeNat(val);
 
                     natInput.value = val;
                     state.responses[state.currentIndex].answer = val;
@@ -2125,8 +2150,8 @@
                 document.getElementById('open-qp-modal-btn').addEventListener('click', () => {
                     const html = state.questions.map(q =>
                         `<div class="p-3 rounded-xl bg-calm-bg border border-calm-border">
-                            <div class="text-xs font-bold text-calm-teal mb-1">Q${q.qNo} (${q.section} · ${q.type} · ${q.marks}m · GATE ${q.year})</div>
-                            <div class="text-sm text-calm-ink">${q.stem}</div>
+                            <div class="text-xs font-bold text-calm-teal mb-1">Q${q.qNo} (${escapeHtml(q.section)} · ${escapeHtml(q.type)} · ${Number(q.marks)}m · GATE ${Number(q.year)})</div>
+                            <div class="text-sm text-calm-ink whitespace-pre-line">${escapeHtml(q.stem)}</div>
                         </div>`
                     ).join('');
                     openModal('Complete Question Paper (65 Questions)', html);
